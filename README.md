@@ -1,4 +1,8 @@
+<<<<<<< HEAD
 # ILS Software — Gestión de empleados y departamentos
+=======
+# ILS — Gestión de usuarios
+>>>>>>> 8c53d9a1c97f42d6603335257fa4322f5a7fb0ec
 
 Aplicación MERN para administrar empleados y departamentos. Cada empleado puede pertenecer a un departamento, con CRUD, búsqueda, filtro por estado y paginación.
 
