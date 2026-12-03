@@ -1,6 +1,6 @@
-# Nexo — Gestión de usuarios
+# ILS Software — Gestión de empleados y departamentos
 
-Aplicación MERN para administrar el directorio de un equipo. Incluye creación, edición y eliminación de usuarios, búsqueda, filtro por estado, paginación y exportación CSV.
+Aplicación MERN para administrar empleados y departamentos. Cada empleado puede pertenecer a un departamento, con CRUD, búsqueda, filtro por estado y paginación.
 
 ## Requisitos
 
@@ -41,11 +41,17 @@ La API devuelve JSON y está disponible bajo `/api`:
 | Método | Ruta | Descripción |
 | --- | --- | --- |
 | `GET` | `/api/health` | Estado del servicio |
-| `GET` | `/api/users` | Lista paginada; acepta `page`, `limit`, `q` y `status` |
-| `GET` | `/api/users/stats` | Totales de usuarios activos e inactivos |
-| `GET` | `/api/users/:id` | Obtiene un usuario |
-| `POST` | `/api/users` | Crea un usuario |
-| `PATCH` | `/api/users/:id` | Actualiza los campos enviados |
-| `DELETE` | `/api/users/:id` | Elimina un usuario |
+| `GET` | `/api/employees` | Lista paginada de empleados; acepta `page`, `limit`, `q`, `status` y `department` |
+| `GET` | `/api/employees/stats` | Totales de empleados activos e inactivos |
+| `GET` | `/api/employees/:id` | Obtiene un empleado |
+| `POST` | `/api/employees` | Crea un empleado |
+| `PATCH` | `/api/employees/:id` | Actualiza los campos enviados |
+| `DELETE` | `/api/employees/:id` | Elimina un empleado |
+| `GET` | `/api/departments` | Lista departamentos paginados; acepta `page`, `limit`, `q` y `status` |
+| `GET` | `/api/departments/stats` | Totales de departamentos activos e inactivos |
+| `GET` | `/api/departments/:id` | Obtiene un departamento |
+| `POST` | `/api/departments` | Crea un departamento |
+| `PATCH` | `/api/departments/:id` | Actualiza los campos enviados |
+| `DELETE` | `/api/departments/:id` | Elimina un departamento |
 
-Cada usuario tiene nombre y correo obligatorios; correo único; teléfono, cargo y departamento opcionales; y estado activo o inactivo. La API valida los datos y responde con errores explícitos para entradas inválidas y correos duplicados.
+Cada empleado tiene nombre y correo obligatorios; correo único; teléfono y cargo opcionales; referencia opcional a un departamento activo; y estado activo o inactivo. Las rutas mantienen compatibilidad con `/api/users`, pero el frontend utiliza `/api/employees`.

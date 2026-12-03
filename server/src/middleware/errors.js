@@ -6,6 +6,9 @@ export function notFound(_req, res) {
 }
 
 export function handleError(error, _req, res, _next) {
+  if (error?.status === 400) {
+    return res.status(400).json({ message: error.message });
+  }
   if (error instanceof ZodError) {
     return res.status(400).json({
       message: 'Revisa los datos ingresados',
@@ -13,13 +16,21 @@ export function handleError(error, _req, res, _next) {
     });
   }
   if (error?.code === 11000) {
-    return res.status(409).json({ message: 'Ya existe un usuario con ese correo' });
+    const field = Object.keys(error.keyPattern || {})[0];
+    const message = field === 'email'
+      ? 'Ya existe un usuario con ese correo'
+      : field === 'code'
+        ? 'Ya existe un departamento con ese codigo'
+        : field === 'name'
+          ? 'Ya existe un departamento con ese nombre'
+          : 'Ya existe un registro con esos datos';
+    return res.status(409).json({ message });
   }
   if (error instanceof mongoose.Error.ValidationError) {
     return res.status(400).json({ message: error.message });
   }
   if (error instanceof mongoose.Error.CastError) {
-    return res.status(400).json({ message: 'El identificador del usuario no es valido' });
+    return res.status(400).json({ message: 'El identificador no es valido' });
   }
 
   console.error(error);

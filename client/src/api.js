@@ -25,3 +25,21 @@ export const usersApi = {
     request(`/users/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
   remove: (id) => request(`/users/${id}`, { method: 'DELETE' })
 };
+
+export const employeesApi = {
+  list: (params) => request(`/employees?${new URLSearchParams(params)}`),
+  stats: () => request('/employees/stats'),
+  create: (data) => request('/employees', { method: 'POST', body: JSON.stringify(data) }),
+  update: (id, data) =>
+    request(`/employees/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  remove: (id) => request(`/employees/${id}`, { method: 'DELETE' })
+};
+
+export const departmentsApi = {
+  list: (params) => request(`/departments?${new URLSearchParams(params)}`),
+  stats: () => request('/departments/stats'),
+  create: (data) => request('/departments', { method: 'POST', body: JSON.stringify(data) }),
+  update: (id, data) =>
+    request(`/departments/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  remove: (id) => request(`/departments/${id}`, { method: 'DELETE' })
+};

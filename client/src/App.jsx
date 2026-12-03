@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   BriefcaseBusiness,
+  Building2,
   Check,
   ChevronDown,
   ChevronLeft,
@@ -26,7 +27,7 @@ import {
   UsersRound,
   X
 } from 'lucide-react';
-import { usersApi } from './api.js';
+import { departmentsApi, employeesApi } from './api.js';
 
 const EMPTY_FORM = {
   name: '',
@@ -49,7 +50,9 @@ const initials = (name = '') =>
 const palettes = ['violet', 'blue', 'green', 'orange', 'pink', 'cyan'];
 
 function App() {
+  const [activeView, setActiveView] = useState('users');
   const [users, setUsers] = useState([]);
+  const [departmentsList, setDepartmentsList] = useState([]);
   const [stats, setStats] = useState({ total: 0, active: 0, inactive: 0, departments: 0 });
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -73,11 +76,16 @@ function App() {
       const params = { page: String(page), limit: '8' };
       if (search.trim()) params.q = search.trim();
       if (statusFilter !== 'all') params.status = statusFilter;
-      const [result, summary] = await Promise.all([usersApi.list(params), usersApi.stats()]);
-      setUsers(result.users);
+      const [result, summary, departmentsResult] = await Promise.all([
+        employeesApi.list(params),
+        employeesApi.stats(),
+        departmentsApi.list({ page: '1', limit: '100', status: 'active' })
+      ]);
+      setUsers(result.employees);
       setTotal(result.total);
       setPages(Math.max(result.pages, 1));
       setStats(summary);
+      setDepartmentsList(departmentsResult.departments);
     } catch (requestError) {
       setError(requestError.message);
     } finally {
@@ -113,7 +121,7 @@ function App() {
       email: user.email,
       phone: user.phone || '',
       position: user.position || '',
-      department: user.department || '',
+      department: user.department?._id || '',
       status: user.status
     });
     setFormError('');
@@ -127,9 +135,9 @@ function App() {
     setFormError('');
     try {
       if (editingUser) {
-        await usersApi.update(editingUser._id, form);
+        await employeesApi.update(editingUser._id, form);
       } else {
-        await usersApi.create(form);
+        await employeesApi.create(form);
       }
       setModalOpen(false);
       await loadData();
@@ -142,9 +150,9 @@ function App() {
 
   async function deleteUser(user) {
     setMenuUserId(null);
-    if (!window.confirm(`¿Eliminar a ${user.name}? Esta acción no se puede deshacer.`)) return;
+    if (!window.confirm(`¿Eliminar al empleado ${user.name}? Esta acción no se puede deshacer.`)) return;
     try {
-      await usersApi.remove(user._id);
+      await employeesApi.remove(user._id);
       if (users.length === 1 && page > 1) setPage(page - 1);
       else await loadData();
     } catch (requestError) {
@@ -159,7 +167,7 @@ function App() {
       user.email,
       user.phone,
       user.position,
-      user.department,
+      user.department?.name || '',
       user.status === 'active' ? 'Activo' : 'Inactivo'
     ]);
     const csv = [columns, ...rows]
@@ -176,7 +184,7 @@ function App() {
     const url = URL.createObjectURL(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }));
     const link = document.createElement('a');
     link.href = url;
-    link.download = 'usuarios.csv';
+    link.download = 'empleados.csv';
     link.click();
     URL.revokeObjectURL(url);
   }
@@ -184,19 +192,18 @@ function App() {
   return (
     <div className="app-shell">
       <aside className={`sidebar ${mobileMenuOpen ? 'sidebar-open' : ''}`}>
-        <a className="brand" href="#" aria-label="Nexo, inicio">
-          <span className="brand-mark"><UsersRound size={20} strokeWidth={2.5} /></span>
-          <span>nexo<span className="brand-period">.</span></span>
-        </a>
+
         <div className="workspace-switcher">
-          <span className="workspace-avatar">A</span>
-          <span className="workspace-copy"><strong>Acme Studio</strong><small>Plan Profesional</small></span>
-          <ChevronDown size={16} />
+          <a className="brand" href="#" aria-label="ILS Software, inicio">
+          <span className="brand-mark" aria-hidden="true">ILS</span>
+          <span>ILS Software</span>
+        </a>
         </div>
         <div className="nav-label">ESPACIO DE TRABAJO</div>
         <nav className="main-nav" aria-label="Navegación principal">
           <a className="nav-item" href="#dashboard"><LayoutDashboard size={18} />Resumen</a>
-          <a className="nav-item active" href="#usuarios"><UsersRound size={18} />Usuarios<span className="nav-count">{stats.total}</span></a>
+          <button type="button" className={`nav-item ${activeView === 'users' ? 'active' : ''}`} onClick={() => setActiveView('users')}><UsersRound size={18} />Empleados<span className="nav-count">{stats.total}</span></button>
+          <button type="button" className={`nav-item ${activeView === 'departments' ? 'active' : ''}`} onClick={() => setActiveView('departments')}><Building2 size={18} />Departamentos</button>
           <a className="nav-item" href="#actividad"><Activity size={18} />Actividad</a>
         </nav>
         <div className="nav-label tools-label">PREFERENCIAS</div>
@@ -224,7 +231,7 @@ function App() {
       <main className="main-content">
         <header className="topbar">
           <button className="mobile-menu-button icon-button" onClick={() => setMobileMenuOpen(true)} aria-label="Abrir menú"><Menu size={20} /></button>
-          <div className="breadcrumbs"><span>Espacio de trabajo</span><ChevronRight size={15} /><strong>Usuarios</strong></div>
+          <div className="breadcrumbs"><span>Espacio de trabajo</span><ChevronRight size={15} /><strong>{activeView === 'users' ? 'Empleados' : 'Departamentos'}</strong></div>
           <div className="topbar-right">
             <span className="secure-label"><span className="secure-dot" />Todos los sistemas operativos</span>
             <button className="help-button" aria-label="Ayuda"><CircleHelp size={19} /></button>
@@ -235,24 +242,26 @@ function App() {
         <div className="page-content">
           <div className="page-heading">
             <div>
-              <div className="eyebrow"><span className="eyebrow-dot" />ADMINISTRACIÓN DEL EQUIPO</div>
-              <h1>Usuarios</h1>
-              <p className="page-subtitle">Administra las personas y los accesos de tu espacio de trabajo.</p>
+              <div className="eyebrow"><span className="eyebrow-dot" />{activeView === 'users' ? 'ADMINISTRACIÓN DEL EQUIPO' : 'ORGANIZACIÓN INTERNA'}</div>
+              <h1>{activeView === 'users' ? 'Empleados' : 'Departamentos'}</h1>
+              <p className="page-subtitle">{activeView === 'users' ? 'Administra a las personas y el departamento al que pertenecen.' : 'Organiza las áreas y equipos de tu empresa.'}</p>
             </div>
-            <button className="primary-button" onClick={openCreate}><Plus size={18} />Añadir usuario</button>
+            {activeView === 'users' && <button className="primary-button" onClick={openCreate}><Plus size={18} />Añadir empleado</button>}
           </div>
 
-          <section className="stats-grid" aria-label="Resumen de usuarios">
-            <StatCard label="Total de usuarios" value={stats.total} icon={<UsersRound size={19} />} tone="purple" trend="Equipo completo" />
-            <StatCard label="Usuarios activos" value={stats.active} icon={<UserRoundCheck size={19} />} tone="green" trend="Con acceso habilitado" />
-            <StatCard label="Usuarios inactivos" value={stats.inactive} icon={<UserRound size={19} />} tone="amber" trend="Sin acceso al espacio" />
+          {activeView === 'users' ? (
+          <>
+          <section className="stats-grid" aria-label="Resumen de empleados">
+            <StatCard label="Total de empleados" value={stats.total} icon={<UsersRound size={19} />} tone="purple" trend="Equipo completo" />
+            <StatCard label="Empleados activos" value={stats.active} icon={<UserRoundCheck size={19} />} tone="green" trend="Con acceso habilitado" />
+            <StatCard label="Empleados inactivos" value={stats.inactive} icon={<UserRound size={19} />} tone="amber" trend="Sin acceso al espacio" />
             <StatCard label="Departamentos" value={stats.departments} icon={<BriefcaseBusiness size={19} />} tone="blue" trend="En todo el espacio" />
           </section>
 
-          <section className="users-panel" id="usuarios">
+          <section className="users-panel" id="empleados">
             <div className="panel-heading">
               <div>
-                <h2>Directorio del equipo</h2>
+                <h2>Directorio de empleados</h2>
                 <p>Consulta, edita y administra los miembros de tu equipo.</p>
               </div>
               <button className="export-button" onClick={exportCsv} disabled={!users.length}><Download size={16} />Exportar</button>
@@ -260,7 +269,7 @@ function App() {
             <div className="toolbar">
               <label className="search-box">
                 <Search size={17} />
-                <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar por nombre, correo o equipo..." />
+                <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar por nombre, correo o cargo..." />
                 {search && <button type="button" className="clear-search" onClick={() => setSearch('')} aria-label="Limpiar búsqueda"><X size={15} /></button>}
               </label>
               <label className="filter-select">
@@ -282,15 +291,15 @@ function App() {
                 </thead>
                 <tbody>
                   {loading ? (
-                    <tr><td className="table-message" colSpan="5"><LoaderCircle className="spinner" size={22} />Cargando usuarios...</td></tr>
+                    <tr><td className="table-message" colSpan="5"><LoaderCircle className="spinner" size={22} />Cargando empleados...</td></tr>
                   ) : users.length === 0 ? (
                     <tr>
                       <td colSpan="5">
                         <div className="empty-state">
                           <span className="empty-icon"><UsersRound size={23} /></span>
-                          <strong>{search || statusFilter !== 'all' ? 'No encontramos usuarios' : 'Aún no hay usuarios'}</strong>
-                          <p>{search || statusFilter !== 'all' ? 'Prueba con otros términos o cambia el filtro.' : 'Añade a tu primer miembro para empezar a organizar tu equipo.'}</p>
-                          {!search && statusFilter === 'all' && <button className="primary-button small-button" onClick={openCreate}><Plus size={16} />Añadir usuario</button>}
+                          <strong>{search || statusFilter !== 'all' ? 'No encontramos empleados' : 'Aún no hay empleados'}</strong>
+                          <p>{search || statusFilter !== 'all' ? 'Prueba con otros términos o cambia el filtro.' : 'Añade a tu primer empleado para empezar a organizar tu equipo.'}</p>
+                          {!search && statusFilter === 'all' && <button className="primary-button small-button" onClick={openCreate}><Plus size={16} />Añadir empleado</button>}
                         </div>
                       </td>
                     </tr>
@@ -302,7 +311,7 @@ function App() {
                           <span className="user-info"><strong>{user.name}</strong><span><Mail size={13} />{user.email}</span></span>
                         </div>
                       </td>
-                      <td><div className="role-cell"><strong>{user.position || 'Sin cargo asignado'}</strong><span>{user.department || 'Sin departamento'}</span></div></td>
+                      <td><div className="role-cell"><strong>{user.position || 'Sin cargo asignado'}</strong><span>{user.department?.name || 'Sin departamento'}</span></div></td>
                       <td><span className={`status-pill ${user.status}`}><span />{user.status === 'active' ? 'Activo' : 'Inactivo'}</span></td>
                       <td className="date-cell">{new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(user.createdAt))}</td>
                       <td className="actions-cell">
@@ -310,7 +319,7 @@ function App() {
                           <button className="row-action-button" onClick={() => openEdit(user)} aria-label={`Editar ${user.name}`} title="Editar"><Pencil size={16} /></button>
                           <div className="more-wrap">
                             <button className="row-action-button" onClick={() => setMenuUserId(menuUserId === user._id ? null : user._id)} aria-label={`Más acciones para ${user.name}`} title="Más acciones"><Ellipsis size={18} /></button>
-                            {menuUserId === user._id && <div className="row-menu"><button className="danger-menu-item" onClick={() => deleteUser(user)}><Trash2 size={15} />Eliminar usuario</button></div>}
+                            {menuUserId === user._id && <div className="row-menu"><button className="danger-menu-item" onClick={() => deleteUser(user)}><Trash2 size={15} />Eliminar empleado</button></div>}
                           </div>
                         </div>
                       </td>
@@ -320,7 +329,7 @@ function App() {
               </table>
             </div>
             <div className="table-footer">
-              <span>Mostrando <strong>{range}</strong> de <strong>{total}</strong> usuarios</span>
+              <span>Mostrando <strong>{range}</strong> de <strong>{total}</strong> empleados</span>
               <div className="pagination">
                 <button className="page-button" onClick={() => setPage((current) => Math.max(1, current - 1))} disabled={page <= 1} aria-label="Página anterior"><ChevronLeft size={17} /></button>
                 <span>Página <strong>{page}</strong> de <strong>{pages}</strong></span>
@@ -328,7 +337,11 @@ function App() {
               </div>
             </div>
           </section>
-          <footer className="page-footer"><span>© 2026 Nexo Workspace</span><span><a href="#privacidad">Privacidad</a><a href="#terminos">Términos</a><span className="footer-status"><span />Todos los sistemas operativos</span></span></footer>
+          <footer className="page-footer"><span>© 2026 ILS Software</span><span><a href="#privacidad">Privacidad</a><a href="#terminos">Términos</a><span className="footer-status"><span />Todos los sistemas operativos</span></span></footer>
+          </>
+          ) : (
+          <DepartmentView />
+          )}
         </div>
       </main>
 
@@ -336,7 +349,7 @@ function App() {
         <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setModalOpen(false); }}>
           <section className="user-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
             <div className="modal-heading">
-              <div><span className="modal-icon"><UserRound size={19} /></span><div><h2 id="modal-title">{editingUser ? 'Editar usuario' : 'Añadir usuario'}</h2><p>{editingUser ? 'Actualiza la información del miembro.' : 'Completa los datos para invitar a tu equipo.'}</p></div></div>
+              <div><span className="modal-icon"><UserRound size={19} /></span><div><h2 id="modal-title">{editingUser ? 'Editar empleado' : 'Añadir empleado'}</h2><p>{editingUser ? 'Actualiza la información del empleado.' : 'Completa los datos para registrar al empleado.'}</p></div></div>
               <button className="icon-button" onClick={() => setModalOpen(false)} aria-label="Cerrar"><X size={19} /></button>
             </div>
             <form onSubmit={submitForm}>
@@ -344,17 +357,238 @@ function App() {
                 <label className="form-field full-field"><span>Nombre completo <i>*</i></span><input autoFocus required minLength="2" maxLength="80" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="Ej. María García" /></label>
                 <label className="form-field full-field"><span>Correo electrónico <i>*</i></span><input type="email" required maxLength="254" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} placeholder="nombre@empresa.com" /></label>
                 <label className="form-field"><span>Cargo</span><input maxLength="80" value={form.position} onChange={(event) => setForm({ ...form, position: event.target.value })} placeholder="Ej. Diseñadora" /></label>
-                <label className="form-field"><span>Departamento</span><input maxLength="80" value={form.department} onChange={(event) => setForm({ ...form, department: event.target.value })} placeholder="Ej. Diseño" /></label>
+                <label className="form-field"><span>Departamento</span><span className="select-field"><select value={form.department} onChange={(event) => setForm({ ...form, department: event.target.value })}><option value="">Sin departamento</option>{departmentsList.map((department) => <option key={department._id} value={department._id}>{department.name}</option>)}</select><ChevronDown size={15} /></span></label>
                 <label className="form-field"><span>Teléfono</span><input type="tel" maxLength="30" value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} placeholder="+593 99 123 4567" /></label>
                 <label className="form-field"><span>Estado</span><span className="select-field"><select value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value })}><option value="active">Activo</option><option value="inactive">Inactivo</option></select><ChevronDown size={15} /></span></label>
               </div>
               {formError && <p className="form-error" role="alert">{formError}</p>}
-              <div className="modal-footer"><span><i>*</i> Campos obligatorios</span><div><button type="button" className="cancel-button" onClick={() => setModalOpen(false)}>Cancelar</button><button type="submit" className="primary-button" disabled={saving}>{saving ? <LoaderCircle className="spinner" size={16} /> : <Check size={16} />}{saving ? 'Guardando...' : editingUser ? 'Guardar cambios' : 'Crear usuario'}</button></div></div>
+              <div className="modal-footer"><span><i>*</i> Campos obligatorios</span><div><button type="button" className="cancel-button" onClick={() => setModalOpen(false)}>Cancelar</button><button type="submit" className="primary-button" disabled={saving}>{saving ? <LoaderCircle className="spinner" size={16} /> : <Check size={16} />}{saving ? 'Guardando...' : editingUser ? 'Guardar cambios' : 'Crear empleado'}</button></div></div>
             </form>
           </section>
         </div>
       )}
     </div>
+  );
+}
+
+const EMPTY_DEPARTMENT = {
+  name: '',
+  code: '',
+  description: '',
+  status: 'active'
+};
+
+function DepartmentView() {
+  const [departments, setDepartments] = useState([]);
+  const [stats, setStats] = useState({ total: 0, active: 0, inactive: 0 });
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [page, setPage] = useState(1);
+  const [pages, setPages] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editingDepartment, setEditingDepartment] = useState(null);
+  const [form, setForm] = useState(EMPTY_DEPARTMENT);
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState('');
+  const [menuDepartmentId, setMenuDepartmentId] = useState(null);
+
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const params = { page: String(page), limit: '8' };
+      if (search.trim()) params.q = search.trim();
+      if (statusFilter !== 'all') params.status = statusFilter;
+      const [result, summary] = await Promise.all([
+        departmentsApi.list(params),
+        departmentsApi.stats()
+      ]);
+      setDepartments(result.departments);
+      setTotal(result.total);
+      setPages(Math.max(result.pages, 1));
+      setStats(summary);
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setLoading(false);
+    }
+  }, [page, search, statusFilter]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(loadData, 250);
+    return () => window.clearTimeout(timer);
+  }, [loadData]);
+
+  useEffect(() => setPage(1), [search, statusFilter]);
+
+  function openCreate() {
+    setEditingDepartment(null);
+    setForm(EMPTY_DEPARTMENT);
+    setFormError('');
+    setModalOpen(true);
+  }
+
+  function openEdit(department) {
+    setEditingDepartment(department);
+    setForm({
+      name: department.name,
+      code: department.code,
+      description: department.description || '',
+      status: department.status
+    });
+    setFormError('');
+    setModalOpen(true);
+    setMenuDepartmentId(null);
+  }
+
+  async function submitDepartment(event) {
+    event.preventDefault();
+    setSaving(true);
+    setFormError('');
+    try {
+      if (editingDepartment) {
+        await departmentsApi.update(editingDepartment._id, form);
+      } else {
+        await departmentsApi.create(form);
+      }
+      setModalOpen(false);
+      await loadData();
+    } catch (requestError) {
+      setFormError(requestError.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function deleteDepartment(department) {
+    setMenuDepartmentId(null);
+    if (!window.confirm(`¿Eliminar el departamento ${department.name}? Esta acción no se puede deshacer.`)) return;
+    try {
+      await departmentsApi.remove(department._id);
+      if (departments.length === 1 && page > 1) setPage(page - 1);
+      else await loadData();
+    } catch (requestError) {
+      setError(requestError.message);
+    }
+  }
+
+  const range = total
+    ? `${(page - 1) * 8 + 1}–${Math.min(page * 8, total)}`
+    : '0';
+
+  return (
+    <>
+      <section className="stats-grid department-stats" aria-label="Resumen de departamentos">
+        <StatCard label="Total de departamentos" value={stats.total} icon={<Building2 size={19} />} tone="purple" trend="Áreas registradas" />
+        <StatCard label="Departamentos activos" value={stats.active} icon={<BriefcaseBusiness size={19} />} tone="green" trend="En operación" />
+        <StatCard label="Departamentos inactivos" value={stats.inactive} icon={<Building2 size={19} />} tone="amber" trend="Fuera de operación" />
+      </section>
+
+      <section className="users-panel" id="departamentos">
+        <div className="panel-heading">
+          <div>
+            <h2>Organización</h2>
+            <p>Consulta, edita y administra los departamentos de tu empresa.</p>
+          </div>
+          <button className="primary-button small-button" onClick={openCreate}><Plus size={16} />Añadir departamento</button>
+        </div>
+        <div className="toolbar">
+          <label className="search-box">
+            <Search size={17} />
+            <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar por nombre, codigo o descripción..." />
+            {search && <button type="button" className="clear-search" onClick={() => setSearch('')} aria-label="Limpiar búsqueda"><X size={15} /></button>}
+          </label>
+          <label className="filter-select">
+            <ListFilter size={16} />
+            <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} aria-label="Filtrar por estado">
+              <option value="all">Todos los estados</option>
+              <option value="active">Activos</option>
+              <option value="inactive">Inactivos</option>
+            </select>
+            <ChevronDown size={14} />
+          </label>
+        </div>
+
+        {error && <div className="error-banner" role="alert">{error}<button onClick={loadData}>Reintentar</button></div>}
+        <div className="table-scroll">
+          <table>
+            <thead>
+              <tr><th>DEPARTAMENTO</th><th>CÓDIGO</th><th>DESCRIPCIÓN</th><th>ESTADO</th><th><span className="sr-only">Acciones</span></th></tr>
+            </thead>
+            <tbody>
+              {loading ? (
+                <tr><td className="table-message" colSpan="5"><LoaderCircle className="spinner" size={22} />Cargando departamentos...</td></tr>
+              ) : departments.length === 0 ? (
+                <tr>
+                  <td colSpan="5">
+                    <div className="empty-state">
+                      <span className="empty-icon"><Building2 size={23} /></span>
+                      <strong>{search || statusFilter !== 'all' ? 'No encontramos departamentos' : 'Aún no hay departamentos'}</strong>
+                      <p>{search || statusFilter !== 'all' ? 'Prueba con otros términos o cambia el filtro.' : 'Añade tu primer departamento para organizar el equipo.'}</p>
+                      {!search && statusFilter === 'all' && <button className="primary-button small-button" onClick={openCreate}><Plus size={16} />Añadir departamento</button>}
+                    </div>
+                  </td>
+                </tr>
+              ) : departments.map((department, index) => (
+                <tr key={department._id}>
+                  <td>
+                    <div className="department-cell">
+                      <span className={`department-avatar ${palettes[index % palettes.length]}`}>{department.name.slice(0, 2).toUpperCase()}</span>
+                      <strong>{department.name}</strong>
+                    </div>
+                  </td>
+                  <td><span className="department-code">{department.code}</span></td>
+                  <td className="department-description">{department.description || 'Sin descripción'}</td>
+                  <td><span className={`status-pill ${department.status}`}><span />{department.status === 'active' ? 'Activo' : 'Inactivo'}</span></td>
+                  <td className="actions-cell">
+                    <div className="row-actions">
+                      <button className="row-action-button" onClick={() => openEdit(department)} aria-label={`Editar ${department.name}`} title="Editar"><Pencil size={16} /></button>
+                      <div className="more-wrap">
+                        <button className="row-action-button" onClick={() => setMenuDepartmentId(menuDepartmentId === department._id ? null : department._id)} aria-label={`Más acciones para ${department.name}`} title="Más acciones"><Ellipsis size={18} /></button>
+                        {menuDepartmentId === department._id && <div className="row-menu"><button className="danger-menu-item" onClick={() => deleteDepartment(department)}><Trash2 size={15} />Eliminar departamento</button></div>}
+                      </div>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="table-footer">
+          <span>Mostrando <strong>{range}</strong> de <strong>{total}</strong> departamentos</span>
+          <div className="pagination">
+            <button className="page-button" onClick={() => setPage((current) => Math.max(1, current - 1))} disabled={page <= 1} aria-label="Página anterior"><ChevronLeft size={17} /></button>
+            <span>Página <strong>{page}</strong> de <strong>{pages}</strong></span>
+            <button className="page-button" onClick={() => setPage((current) => Math.min(pages, current + 1))} disabled={page >= pages} aria-label="Página siguiente"><ChevronRight size={17} /></button>
+          </div>
+        </div>
+      </section>
+
+      {modalOpen && (
+        <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setModalOpen(false); }}>
+          <section className="user-modal" role="dialog" aria-modal="true" aria-labelledby="department-modal-title">
+            <div className="modal-heading">
+              <div><span className="modal-icon"><Building2 size={19} /></span><div><h2 id="department-modal-title">{editingDepartment ? 'Editar departamento' : 'Añadir departamento'}</h2><p>{editingDepartment ? 'Actualiza la información del área.' : 'Completa los datos del nuevo departamento.'}</p></div></div>
+              <button className="icon-button" onClick={() => setModalOpen(false)} aria-label="Cerrar"><X size={19} /></button>
+            </div>
+            <form onSubmit={submitDepartment}>
+              <div className="form-grid">
+                <label className="form-field full-field"><span>Nombre <i>*</i></span><input autoFocus required minLength="2" maxLength="80" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="Ej. Recursos Humanos" /></label>
+                <label className="form-field"><span>Código <i>*</i></span><input required minLength="2" maxLength="20" value={form.code} onChange={(event) => setForm({ ...form, code: event.target.value.toUpperCase() })} placeholder="Ej. RRHH" /></label>
+                <label className="form-field"><span>Estado</span><span className="select-field"><select value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value })}><option value="active">Activo</option><option value="inactive">Inactivo</option></select><ChevronDown size={15} /></span></label>
+                <label className="form-field full-field"><span>Descripción</span><textarea maxLength="300" value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} placeholder="Describe las funciones del departamento" /></label>
+              </div>
+              {formError && <p className="form-error" role="alert">{formError}</p>}
+              <div className="modal-footer"><span><i>*</i> Campos obligatorios</span><div><button type="button" className="cancel-button" onClick={() => setModalOpen(false)}>Cancelar</button><button type="submit" className="primary-button" disabled={saving}>{saving ? <LoaderCircle className="spinner" size={16} /> : <Check size={16} />}{saving ? 'Guardando...' : editingDepartment ? 'Guardar cambios' : 'Crear departamento'}</button></div></div>
+            </form>
+          </section>
+        </div>
+      )}
+      <footer className="page-footer"><span>© 2026 ILS Software</span><span><a href="#privacidad">Privacidad</a><a href="#terminos">Términos</a><span className="footer-status"><span />Todos los sistemas operativos</span></span></footer>
+    </>
   );
 }
 

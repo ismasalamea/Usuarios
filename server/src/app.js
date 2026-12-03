@@ -3,6 +3,8 @@ import express from 'express';
 import rateLimit from 'express-rate-limit';
 import helmet from 'helmet';
 import usersRouter from './routes/users.js';
+import employeesRouter from './routes/employees.js';
+import departmentsRouter from './routes/departments.js';
 import { handleError, notFound } from './middleware/errors.js';
 
 export function createApp({ clientOrigin }) {
@@ -22,6 +24,8 @@ export function createApp({ clientOrigin }) {
   );
   app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
   app.use('/api/users', usersRouter);
+  app.use('/api/employees', employeesRouter);
+  app.use('/api/departments', departmentsRouter);
   app.use(notFound);
   app.use(handleError);
 
