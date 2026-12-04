@@ -43,3 +43,12 @@ export const departmentsApi = {
     request(`/departments/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
   remove: (id) => request(`/departments/${id}`, { method: 'DELETE' })
 };
+
+export const officesApi = {
+  list: (params) => request(`/offices?${new URLSearchParams(params)}`),
+  stats: () => request('/offices/stats'),
+  create: (data) => request('/offices', { method: 'POST', body: JSON.stringify(data) }),
+  update: (id, data) =>
+    request(`/offices/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  remove: (id) => request(`/offices/${id}`, { method: 'DELETE' })
+};

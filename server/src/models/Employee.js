@@ -32,6 +32,11 @@ const employeeSchema = new mongoose.Schema(
       ref: 'Department',
       default: null
     },
+    office: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Office',
+      required: true
+    },
     status: {
       type: String,
       enum: ['active', 'inactive'],
@@ -43,5 +48,6 @@ const employeeSchema = new mongoose.Schema(
 
 employeeSchema.index({ email: 1 }, { unique: true });
 employeeSchema.index({ department: 1 });
+employeeSchema.index({ office: 1 });
 
 export default mongoose.model('Employee', employeeSchema);

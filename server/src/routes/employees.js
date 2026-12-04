@@ -3,6 +3,7 @@ import { z } from 'zod';
 import mongoose from 'mongoose';
 import Employee from '../models/Employee.js';
 import Department from '../models/Department.js';
+import Office from '../models/Office.js';
 
 const router = Router();
 const asyncHandler = (handler) => (req, res, next) =>
@@ -14,6 +15,10 @@ const departmentIdSchema = z
   .refine((value) => !value || mongoose.isValidObjectId(value), 'Departamento no valido')
   .optional()
   .nullable();
+const officeIdSchema = z
+  .string()
+  .trim()
+  .refine((value) => mongoose.isValidObjectId(value), 'Oficina no valida');
 
 const employeeFields = {
   name: z.string().trim().min(2, 'El nombre debe tener al menos 2 caracteres').max(80),
@@ -21,6 +26,7 @@ const employeeFields = {
   phone: z.string().trim().max(30).optional().default(''),
   position: z.string().trim().max(80).optional().default(''),
   department: departmentIdSchema,
+  office: officeIdSchema,
   status: z.enum(['active', 'inactive']).optional().default('active')
 };
 
@@ -40,14 +46,21 @@ async function validateDepartment(departmentId) {
   return department._id;
 }
 
+async function validateOffice(officeId) {
+  const office = await Office.findById(officeId).select('_id').lean();
+  if (!office) throw Object.assign(new Error('Oficina no encontrada'), { status: 400 });
+  return office._id;
+}
+
 router.get('/stats', asyncHandler(async (_req, res) => {
-  const [total, active, inactive, departments] = await Promise.all([
+  const [total, active, inactive, departments, offices] = await Promise.all([
     Employee.countDocuments(),
     Employee.countDocuments({ status: 'active' }),
     Employee.countDocuments({ status: 'inactive' }),
-    Employee.distinct('department', { department: { $ne: null } })
+    Employee.distinct('department', { department: { $ne: null } }),
+    Employee.distinct('office', { office: { $ne: null } })
   ]);
-  res.json({ total, active, inactive, departments: departments.length });
+  res.json({ total, active, inactive, departments: departments.length, offices: offices.length });
 }));
 
 router.get('/', asyncHandler(async (req, res) => {
@@ -61,9 +74,15 @@ router.get('/', asyncHandler(async (req, res) => {
   if (typeof req.query.department === 'string' && mongoose.isValidObjectId(req.query.department)) {
     query.department = req.query.department;
   }
+  if (typeof req.query.office === 'string' && mongoose.isValidObjectId(req.query.office)) {
+    query.office = req.query.office;
+  }
   if (typeof req.query.q === 'string' && req.query.q.trim()) {
     const search = req.query.q.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const matchingDepartments = await Department.find({
+      name: { $regex: search, $options: 'i' }
+    }).select('_id').lean();
+    const matchingOffices = await Office.find({
       name: { $regex: search, $options: 'i' }
     }).select('_id').lean();
     query.$or = [
@@ -72,6 +91,9 @@ router.get('/', asyncHandler(async (req, res) => {
       { position: { $regex: search, $options: 'i' } },
       ...(matchingDepartments.length
         ? [{ department: { $in: matchingDepartments.map(({ _id }) => _id) } }]
+        : []),
+      ...(matchingOffices.length
+        ? [{ office: { $in: matchingOffices.map(({ _id }) => _id) } }]
         : [])
     ];
   }
@@ -79,6 +101,7 @@ router.get('/', asyncHandler(async (req, res) => {
   const [employees, total] = await Promise.all([
     Employee.find(query)
       .populate('department', 'name code status')
+      .populate('office', 'name address phone')
       .sort({ createdAt: -1 })
       .skip((page - 1) * limit)
       .limit(limit)
@@ -90,7 +113,10 @@ router.get('/', asyncHandler(async (req, res) => {
 }));
 
 router.get('/:id', asyncHandler(async (req, res) => {
-  const employee = await Employee.findById(req.params.id).populate('department', 'name code status').lean();
+  const employee = await Employee.findById(req.params.id)
+    .populate('department', 'name code status')
+    .populate('office', 'name address phone')
+    .lean();
   if (!employee) return res.status(404).json({ message: 'No se encontro el empleado' });
   return res.json(employee);
 }));
@@ -98,8 +124,10 @@ router.get('/:id', asyncHandler(async (req, res) => {
 router.post('/', asyncHandler(async (req, res) => {
   const data = createEmployeeSchema.parse(req.body);
   data.department = await validateDepartment(data.department);
+  data.office = await validateOffice(data.office);
   const employee = await Employee.create(data);
   await employee.populate('department', 'name code status');
+  await employee.populate('office', 'name address phone');
   res.status(201).json(employee);
 }));
 
@@ -108,10 +136,15 @@ router.patch('/:id', asyncHandler(async (req, res) => {
   if (Object.prototype.hasOwnProperty.call(data, 'department')) {
     data.department = await validateDepartment(data.department);
   }
+  if (Object.prototype.hasOwnProperty.call(data, 'office')) {
+    data.office = await validateOffice(data.office);
+  }
   const employee = await Employee.findByIdAndUpdate(req.params.id, data, {
     new: true,
     runValidators: true
-  }).populate('department', 'name code status');
+  })
+    .populate('department', 'name code status')
+    .populate('office', 'name address phone');
   if (!employee) return res.status(404).json({ message: 'No se encontro el empleado' });
   return res.json(employee);
 }));
