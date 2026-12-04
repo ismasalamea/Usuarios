@@ -27,7 +27,15 @@ import {
   UsersRound,
   X
 } from 'lucide-react';
-import { departmentsApi, employeesApi, officesApi } from './api.js';
+import { departmentsApi, employeesApi, officesApi, settingsApi } from './api.js';
+
+const DEFAULT_COMPANY_SETTINGS = {
+  companyName: 'ILS Software',
+  phone: '',
+  address: '',
+  email: '',
+  tagline: ''
+};
 
 const EMPTY_FORM = {
   name: '',
@@ -70,6 +78,29 @@ function App() {
   const [formError, setFormError] = useState('');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [menuUserId, setMenuUserId] = useState(null);
+  const [companySettings, setCompanySettings] = useState(DEFAULT_COMPANY_SETTINGS);
+  const [settingsLoading, setSettingsLoading] = useState(true);
+  const [settingsLoadError, setSettingsLoadError] = useState('');
+
+  const loadCompanySettings = useCallback(async () => {
+    setSettingsLoading(true);
+    setSettingsLoadError('');
+    try {
+      setCompanySettings(await settingsApi.get());
+    } catch (requestError) {
+      setSettingsLoadError(requestError.message);
+    } finally {
+      setSettingsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadCompanySettings();
+  }, [loadCompanySettings]);
+
+  useEffect(() => {
+    document.title = companySettings.companyName || 'ILS Software';
+  }, [companySettings.companyName]);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -153,6 +184,12 @@ function App() {
     }
   }
 
+  async function saveCompanySettings(data) {
+    const updatedSettings = await settingsApi.update(data);
+    setCompanySettings(updatedSettings);
+    return updatedSettings;
+  }
+
   async function deleteUser(user) {
     setMenuUserId(null);
     if (!window.confirm(`¿Eliminar al empleado ${user.name}? Esta acción no se puede deshacer.`)) return;
@@ -200,10 +237,13 @@ function App() {
       <aside className={`sidebar ${mobileMenuOpen ? 'sidebar-open' : ''}`}>
 
         <div className="workspace-switcher">
-          <a className="brand" href="#" aria-label="ILS Software, inicio">
-          <span className="brand-mark" aria-hidden="true">ILS</span>
-          <span>ILS Software</span>
-        </a>
+          <a className="brand" href="#" aria-label={`${companySettings.companyName}, inicio`}>
+            <span className="brand-mark" aria-hidden="true">ILS</span>
+            <span className="brand-copy">
+              <strong>{companySettings.companyName}</strong>
+              {companySettings.tagline && <small>{companySettings.tagline}</small>}
+            </span>
+          </a>
         </div>
         <div className="nav-label">ESPACIO DE TRABAJO</div>
         <nav className="main-nav" aria-label="Navegación principal">
@@ -215,7 +255,7 @@ function App() {
         </nav>
         <div className="nav-label tools-label">PREFERENCIAS</div>
         <nav className="main-nav" aria-label="Preferencias">
-          <a className="nav-item" href="#ajustes"><Settings size={18} />Configuración</a>
+          <button type="button" className={`nav-item ${activeView === 'settings' ? 'active' : ''}`} onClick={() => setActiveView('settings')}><Settings size={18} />Configuración</button>
           <a className="nav-item" href="#ayuda"><CircleHelp size={18} />Centro de ayuda</a>
         </nav>
         <div className="sidebar-bottom">
@@ -238,7 +278,7 @@ function App() {
       <main className="main-content">
         <header className="topbar">
           <button className="mobile-menu-button icon-button" onClick={() => setMobileMenuOpen(true)} aria-label="Abrir menú"><Menu size={20} /></button>
-          <div className="breadcrumbs"><span>Espacio de trabajo</span><ChevronRight size={15} /><strong>{activeView === 'users' ? 'Empleados' : activeView === 'offices' ? 'Oficinas' : 'Departamentos'}</strong></div>
+          <div className="breadcrumbs"><span>Espacio de trabajo</span><ChevronRight size={15} /><strong>{activeView === 'users' ? 'Empleados' : activeView === 'offices' ? 'Oficinas' : activeView === 'settings' ? 'Configuración' : 'Departamentos'}</strong></div>
           <div className="topbar-right">
             <span className="secure-label"><span className="secure-dot" />Todos los sistemas operativos</span>
             <button className="help-button" aria-label="Ayuda"><CircleHelp size={19} /></button>
@@ -249,9 +289,9 @@ function App() {
         <div className="page-content">
           <div className="page-heading">
             <div>
-              <div className="eyebrow"><span className="eyebrow-dot" />{activeView === 'users' ? 'ADMINISTRACIÓN DEL EQUIPO' : 'ORGANIZACIÓN INTERNA'}</div>
-              <h1>{activeView === 'users' ? 'Empleados' : activeView === 'offices' ? 'Oficinas' : 'Departamentos'}</h1>
-              <p className="page-subtitle">{activeView === 'users' ? 'Administra a las personas, su oficina y el departamento al que pertenecen.' : activeView === 'offices' ? 'Registra las oficinas y asigna cada empleado a una ubicación.' : 'Organiza las áreas y equipos de tu empresa.'}</p>
+              <div className="eyebrow"><span className="eyebrow-dot" />{activeView === 'users' ? 'ADMINISTRACIÓN DEL EQUIPO' : activeView === 'settings' ? 'IDENTIDAD DE LA EMPRESA' : 'ORGANIZACIÓN INTERNA'}</div>
+              <h1>{activeView === 'users' ? 'Empleados' : activeView === 'offices' ? 'Oficinas' : activeView === 'settings' ? 'Configuración del sistema' : 'Departamentos'}</h1>
+              <p className="page-subtitle">{activeView === 'users' ? 'Administra a las personas, su oficina y el departamento al que pertenecen.' : activeView === 'offices' ? 'Registra las oficinas y asigna cada empleado a una ubicación.' : activeView === 'settings' ? 'Actualiza los datos de contacto y la identidad de tu empresa.' : 'Organiza las áreas y equipos de tu empresa.'}</p>
             </div>
             {activeView === 'users' && <button className="primary-button" onClick={openCreate}><Plus size={18} />Añadir empleado</button>}
           </div>
@@ -276,7 +316,7 @@ function App() {
             <div className="toolbar">
               <label className="search-box">
                 <Search size={17} />
-                <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar por nombre, correo o cargo..." />
+                <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar por nombre, correo, cargo u oficina..." />
                 {search && <button type="button" className="clear-search" onClick={() => setSearch('')} aria-label="Limpiar búsqueda"><X size={15} /></button>}
               </label>
               <label className="filter-select">
@@ -348,8 +388,16 @@ function App() {
           </>
           ) : activeView === 'departments' ? (
           <DepartmentView />
-          ) : (
+          ) : activeView === 'offices' ? (
           <OfficeView />
+          ) : (
+          <CompanySettingsView
+            settings={companySettings}
+            loading={settingsLoading}
+            error={settingsLoadError}
+            onRetry={loadCompanySettings}
+            onSave={saveCompanySettings}
+          />
           )}
         </div>
       </main>
@@ -366,7 +414,7 @@ function App() {
                 <label className="form-field full-field"><span>Nombre completo <i>*</i></span><input autoFocus required minLength="2" maxLength="80" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="Ej. María García" /></label>
                 <label className="form-field full-field"><span>Correo electrónico <i>*</i></span><input type="email" required maxLength="254" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} placeholder="nombre@empresa.com" /></label>
                 <label className="form-field"><span>Cargo</span><input maxLength="80" value={form.position} onChange={(event) => setForm({ ...form, position: event.target.value })} placeholder="Ej. Diseñadora" /></label>
-                <label className="form-field"><span>Oficina <i>*</i></span><span className="select-field"><select required value={form.office} onChange={(event) => setForm({ ...form, office: event.target.value })}><option value="">Selecciona una oficina</option>{officesList.map((office) => <option key={office._id} value={office._id}>{office.name}</option>)}</select><ChevronDown size={15} /></span></label>
+                <label className="form-field"><span>Oficina <i>*</i></span><span className="select-field"><select required value={form.office} onChange={(event) => setForm({ ...form, office: event.target.value })}><option value="">Selecciona una oficina</option>{officesList.map((office) => <option key={office._id} value={office._id}>{office.name}</option>)}</select><ChevronDown size={15} /></span>{officesList.length === 0 && <small className="form-hint">Primero registra una oficina desde la sección Oficinas.</small>}</label>
                 <label className="form-field"><span>Departamento</span><span className="select-field"><select value={form.department} onChange={(event) => setForm({ ...form, department: event.target.value })}><option value="">Sin departamento</option>{departmentsList.map((department) => <option key={department._id} value={department._id}>{department.name}</option>)}</select><ChevronDown size={15} /></span></label>
                 <label className="form-field"><span>Teléfono</span><input type="tel" maxLength="30" value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} placeholder="+593 99 123 4567" /></label>
                 <label className="form-field"><span>Estado</span><span className="select-field"><select value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value })}><option value="active">Activo</option><option value="inactive">Inactivo</option></select><ChevronDown size={15} /></span></label>
@@ -804,6 +852,115 @@ function OfficeView() {
         </div>
       )}
       <footer className="page-footer"><span>© 2026 ILS Software</span><span><a href="#privacidad">Privacidad</a><a href="#terminos">Términos</a><span className="footer-status"><span />Todos los sistemas operativos</span></span></footer>
+    </>
+  );
+}
+
+function CompanySettingsView({ settings, loading, error, onRetry, onSave }) {
+  const [form, setForm] = useState(settings);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
+  const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    setForm(settings);
+  }, [settings]);
+
+  async function submitSettings(event) {
+    event.preventDefault();
+    setSaving(true);
+    setSaveError('');
+    setSaved(false);
+    try {
+      await onSave(form);
+      setSaved(true);
+    } catch (requestError) {
+      setSaveError(requestError.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function updateField(field, value) {
+    setForm((current) => ({ ...current, [field]: value }));
+    setSaved(false);
+  }
+
+  return (
+    <>
+      {error && <div className="error-banner settings-error" role="alert">{error}<button onClick={onRetry}>Reintentar</button></div>}
+      <section className="users-panel settings-panel" aria-label="Datos de la empresa">
+        <div className="panel-heading">
+          <div>
+            <h2>Datos de la empresa</h2>
+            <p>El nombre y el eslogan se muestran en la aplicación.</p>
+          </div>
+        </div>
+        <form className="settings-form" onSubmit={submitSettings}>
+          <div className="form-grid">
+            <label className="form-field full-field">
+              <span>Nombre de la empresa <i>*</i></span>
+              <input
+                autoFocus
+                required
+                minLength="2"
+                maxLength="100"
+                value={form.companyName}
+                onChange={(event) => updateField('companyName', event.target.value)}
+                placeholder="Ej. ILS Software"
+              />
+            </label>
+            <label className="form-field">
+              <span>Correo electrónico</span>
+              <input
+                type="email"
+                maxLength="254"
+                value={form.email}
+                onChange={(event) => updateField('email', event.target.value)}
+                placeholder="contacto@empresa.com"
+              />
+            </label>
+            <label className="form-field">
+              <span>Teléfono</span>
+              <input
+                type="tel"
+                maxLength="30"
+                value={form.phone}
+                onChange={(event) => updateField('phone', event.target.value)}
+                placeholder="+593 2 123 4567"
+              />
+            </label>
+            <label className="form-field full-field">
+              <span>Dirección</span>
+              <textarea
+                maxLength="250"
+                value={form.address}
+                onChange={(event) => updateField('address', event.target.value)}
+                placeholder="Calle, número, ciudad"
+              />
+            </label>
+            <label className="form-field full-field">
+              <span>Eslogan</span>
+              <textarea
+                maxLength="180"
+                value={form.tagline}
+                onChange={(event) => updateField('tagline', event.target.value)}
+                placeholder="Una frase que represente a tu empresa"
+              />
+            </label>
+          </div>
+          {loading && <p className="settings-loading">Cargando configuración...</p>}
+          {saveError && <p className="form-error" role="alert">{saveError}</p>}
+          <div className="settings-actions">
+            {saved && <span className="settings-saved" role="status">Cambios guardados correctamente.</span>}
+            <button type="submit" className="primary-button" disabled={saving || loading}>
+              {saving ? <LoaderCircle className="spinner" size={16} /> : <Check size={16} />}
+              {saving ? 'Guardando...' : 'Guardar cambios'}
+            </button>
+          </div>
+        </form>
+      </section>
+      <footer className="page-footer"><span>© 2026 {settings.companyName}</span><span><a href="#privacidad">Privacidad</a><a href="#terminos">Términos</a><span className="footer-status"><span />Todos los sistemas operativos</span></span></footer>
     </>
   );
 }

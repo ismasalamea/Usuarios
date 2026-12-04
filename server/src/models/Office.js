@@ -24,6 +24,4 @@ const officeSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-officeSchema.index({ name: 1 });
-
 export default mongoose.model('Office', officeSchema);

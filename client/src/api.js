@@ -52,3 +52,8 @@ export const officesApi = {
     request(`/offices/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
   remove: (id) => request(`/offices/${id}`, { method: 'DELETE' })
 };
+
+export const settingsApi = {
+  get: () => request('/settings'),
+  update: (data) => request('/settings', { method: 'PATCH', body: JSON.stringify(data) })
+};

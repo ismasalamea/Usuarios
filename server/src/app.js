@@ -6,6 +6,7 @@ import usersRouter from './routes/users.js';
 import employeesRouter from './routes/employees.js';
 import departmentsRouter from './routes/departments.js';
 import officesRouter from './routes/offices.js';
+import settingsRouter from './routes/settings.js';
 import { handleError, notFound } from './middleware/errors.js';
 
 export function createApp({ clientOrigin }) {
@@ -28,6 +29,7 @@ export function createApp({ clientOrigin }) {
   app.use('/api/employees', employeesRouter);
   app.use('/api/departments', departmentsRouter);
   app.use('/api/offices', officesRouter);
+  app.use('/api/settings', settingsRouter);
   app.use(notFound);
   app.use(handleError);
 

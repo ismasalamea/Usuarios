@@ -1,6 +1,6 @@
-# ILS Software — Gestión de empleados y departamentos
+# ILS Software — Gestión de empleados, departamentos y oficinas
 
-Aplicación MERN para administrar empleados y departamentos. Cada empleado puede pertenecer a un departamento, con CRUD, búsqueda, filtro por estado y paginación.
+Aplicación MERN para administrar empleados, departamentos y oficinas. Cada empleado tiene asignada una oficina y puede pertenecer a un departamento, con CRUD, búsqueda, filtro por estado y paginación.
 
 ## Requisitos
 
@@ -53,5 +53,13 @@ La API devuelve JSON y está disponible bajo `/api`:
 | `POST` | `/api/departments` | Crea un departamento |
 | `PATCH` | `/api/departments/:id` | Actualiza los campos enviados |
 | `DELETE` | `/api/departments/:id` | Elimina un departamento |
+| `GET` | `/api/offices` | Lista oficinas paginadas; acepta `page`, `limit` y `q` |
+| `GET` | `/api/offices/stats` | Totales de oficinas y empleados asignados o sin oficina |
+| `GET` | `/api/offices/:id` | Obtiene una oficina |
+| `POST` | `/api/offices` | Crea una oficina |
+| `PATCH` | `/api/offices/:id` | Actualiza los campos enviados |
+| `DELETE` | `/api/offices/:id` | Elimina una oficina sin empleados asignados |
+| `GET` | `/api/settings` | Obtiene la configuración de identidad y contacto de la empresa |
+| `PATCH` | `/api/settings` | Actualiza el nombre, teléfono, dirección, correo y eslogan de la empresa |
 
-Cada empleado tiene nombre y correo obligatorios; correo único; teléfono y cargo opcionales; referencia opcional a un departamento activo; y estado activo o inactivo. Las rutas mantienen compatibilidad con `/api/users`, pero el frontend utiliza `/api/employees`.
+Cada empleado tiene nombre y correo obligatorios; correo único; teléfono y cargo opcionales; referencia obligatoria a una oficina y opcional a un departamento activo; y estado activo o inactivo. Las rutas mantienen compatibilidad con `/api/users`, pero el frontend utiliza `/api/employees`.
